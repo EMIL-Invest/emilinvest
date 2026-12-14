@@ -5,6 +5,12 @@ interface ExchangeHours {
   close: { hour: number; minute: number };
   timezone: string;
   weekdays: number[]; // 0 = Sunday, 1 = Monday, etc.
+  /**
+   * 23/5-handel: børsen er åpen døgnet rundt fra søndag kl. 21 til fredag
+   * kl. 20 (lokal tid), med én times pause 20-21 hver kveld. En økt som
+   * starter kl. 21 hører til neste handelsdag. open = 21:00, close = 20:00.
+   */
+  session23x5?: boolean;
 }
 
 const exchangeHours: Record<string, ExchangeHours> = {
@@ -20,17 +26,25 @@ const exchangeHours: Record<string, ExchangeHours> = {
     timezone: "Europe/Copenhagen",
     weekdays: [1, 2, 3, 4, 5],
   },
+  // Fra 6. desember 2026 handles amerikanske aksjer 23/5 på Nasdaq og
+  // NYSE Arca (også NYSE-noterte aksjer, via Arca). Ordinær åpningstid
+  // 09:30-16:00 gjelder fortsatt for offisielle åpnings- og sluttkurser.
   NYSE: {
-    open: { hour: 9, minute: 30 },
-    close: { hour: 16, minute: 0 },
+    open: { hour: 21, minute: 0 },
+    close: { hour: 20, minute: 0 },
     timezone: "America/New_York",
     weekdays: [1, 2, 3, 4, 5],
+    session23x5: true,
   },
+  // Fra 6. desember 2026 handles amerikanske aksjer 23/5 på Nasdaq og
+  // NYSE Arca (også NYSE-noterte aksjer, via Arca). Ordinær åpningstid
+  // 09:30-16:00 gjelder fortsatt for offisielle åpnings- og sluttkurser.
   NASDAQ: {
-    open: { hour: 9, minute: 30 },
-    close: { hour: 16, minute: 0 },
+    open: { hour: 21, minute: 0 },
+    close: { hour: 20, minute: 0 },
     timezone: "America/New_York",
     weekdays: [1, 2, 3, 4, 5],
+    session23x5: true,
   },
   XETRA: {
     open: { hour: 9, minute: 0 },
@@ -100,6 +114,17 @@ const exchangeHours: Record<string, ExchangeHours> = {
   },
 };
 
+const US_HOLIDAYS = [
+  // 2026
+  "2026-12-25",
+  // 2027 (1. juledag er lørdag, så børsen stenger fredag 24. desember)
+  "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
+  "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+  // 2028 (nyttårsdag er lørdag og flyttes ikke)
+  "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19",
+  "2028-07-04", "2028-09-04", "2028-11-23", "2028-12-25",
+];
+
 // Helligdager der børsen er helt stengt, per børs (ISO-datoer i børsens lokale tid).
 // Oslo Børs (Euronext Oslo): nyttårsdag, skjærtorsdag, langfredag, 2. påskedag,
 // 1. mai, 17. mai, Kristi himmelfartsdag, 2. pinsedag, julaften, 1. og 2. juledag,
@@ -116,6 +141,11 @@ const exchangeHolidays: Record<string, string[]> = {
     "2028-01-01", "2028-04-13", "2028-04-14", "2028-04-17", "2028-05-01",
     "2028-05-17", "2028-05-25", "2028-06-05", "2028-12-25", "2028-12-26",
   ],
+  // Amerikanske børser (NYSE-kalenderen, gjelder også Nasdaq). For 23/5-
+  // handel er hele handelsdagen stengt, også nattøkten kvelden før.
+  // Kilde: NYSE holidays & trading hours. Oppdater listen årlig!
+  NYSE: US_HOLIDAYS,
+  NASDAQ: US_HOLIDAYS,
 };
 
 // Halve handelsdager: børsen stenger tidligere enn normalt.
@@ -162,6 +192,41 @@ function getTimeInTimezone(timezone: string): { hour: number; minute: number; da
   return { hour, minute, dayOfWeek, isoDate };
 }
 
+/** Legg til ett døgn på en ISO-dato (YYYY-MM-DD). */
+function nesteDato(isoDate: string): string {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * 23/5: åpent fra kl. 21 til kl. 20 neste dag (lokal tid). Økten som starter
+ * kl. 21 tilhører neste handelsdag, så søndag kveld åpner mandagens økt og
+ * fredag kveld (lørdagens "økt") er stengt. Handelsdagen må være en ukedag
+ * som ikke er helligdag.
+ */
+function isOpen23x5(
+  exchange: string,
+  hours: ExchangeHours,
+  currentMinutes: number,
+  dayOfWeek: number,
+  isoDate: string,
+): boolean {
+  const closeMinutes = hours.close.hour * 60 + hours.close.minute;
+  const openMinutes = hours.open.hour * 60 + hours.open.minute;
+
+  // Daglig pause mellom stenging og åpning av neste økt
+  if (currentMinutes >= closeMinutes && currentMinutes < openMinutes) return false;
+
+  const nesteOkt = currentMinutes >= openMinutes;
+  const handelsdag = nesteOkt ? (dayOfWeek + 1) % 7 : dayOfWeek;
+  const handelsdato = nesteOkt ? nesteDato(isoDate) : isoDate;
+
+  if (!hours.weekdays.includes(handelsdag)) return false;
+  if (exchangeHolidays[exchange]?.includes(handelsdato)) return false;
+  return true;
+}
+
 /**
  * Check if an exchange is currently open for trading
  */
@@ -179,6 +244,10 @@ export function isExchangeOpen(exchange: string): boolean {
   }
 
   const { hour, minute, dayOfWeek, isoDate } = getTimeInTimezone(hours.timezone);
+
+  if (hours.session23x5) {
+    return isOpen23x5(exchange, hours, hour * 60 + minute, dayOfWeek, isoDate);
+  }
 
   // Check if it's a trading day
   if (!hours.weekdays.includes(dayOfWeek)) {
@@ -249,6 +318,8 @@ export function getExchangeInfo(exchange: string): {
   closeTime: string;
   timezone: string;
   tradingDays: string;
+  /** Ferdig setning om åpningstidene, til feilmeldinger og visning. */
+  hoursText: string;
 } {
   const hours = exchangeHours[exchange];
   if (!hours) {
@@ -258,6 +329,7 @@ export function getExchangeInfo(exchange: string): {
       closeTime: "N/A",
       timezone: "Unknown",
       tradingDays: "N/A",
+      hoursText: "ukjent",
     };
   }
 
@@ -269,6 +341,7 @@ export function getExchangeInfo(exchange: string): {
       closeTime: "24:00",
       timezone: "norsk tid",
       tradingDays: "Døgnåpent, alle dager",
+      hoursText: "døgnåpent, alle dager",
     };
   }
 
@@ -279,12 +352,27 @@ export function getExchangeInfo(exchange: string): {
   const osloOpen = convertToOsloTime(hours.open.hour, hours.open.minute, hours.timezone);
   const osloClose = convertToOsloTime(hours.close.hour, hours.close.minute, hours.timezone);
 
+  const openTime = formatTime(osloOpen.hour, osloOpen.minute);
+  const closeTime = formatTime(osloClose.hour, osloClose.minute);
+
+  if (hours.session23x5) {
+    return {
+      isOpen: isExchangeOpen(exchange),
+      openTime,
+      closeTime,
+      timezone: "norsk tid",
+      tradingDays: "Søn-Fre",
+      hoursText: `døgnåpent fra mandag kl. ${openTime} til lørdag kl. ${closeTime} norsk tid, med pause ${closeTime}-${openTime} hver natt`,
+    };
+  }
+
   return {
     isOpen: isExchangeOpen(exchange),
-    openTime: formatTime(osloOpen.hour, osloOpen.minute),
-    closeTime: formatTime(osloClose.hour, osloClose.minute),
+    openTime,
+    closeTime,
     timezone: "norsk tid",
-    tradingDays: exchange === "CRYPTO" ? "Alle dager" : "Man-Fre",
+    tradingDays: "Man-Fre",
+    hoursText: `${openTime}-${closeTime} norsk tid (Man-Fre)`,
   };
 }
 

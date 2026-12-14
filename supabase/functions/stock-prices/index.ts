@@ -253,8 +253,14 @@ async function fetchYahooQuote(originalTicker: string): Promise<StockQuote | nul
     const meta = result.meta;
     const closes = result.indicators?.quote?.[0]?.close;
     
-    // Use regularMarketPrice first, fallback to last close in the data
-    let price = meta.regularMarketPrice;
+    // Amerikanske aksjer handles 23/5 fra 6. desember 2026 (Nasdaq og
+    // NYSE Arca). Yahoo gir siste kurs inkludert før-, etter- og nattbørs
+    // i meta.fulldayPrice; regularMarketPrice står stille på kl. 16-
+    // sluttkursen. Konkurransen tillater handel hele døgnet, så prisen må
+    // følge markedet utenom ordinær åpningstid også - ellers kan man kjøpe
+    // til gammel kurs etter nyheter. For børser uten utvidet handel er
+    // fulldayPrice lik regularMarketPrice.
+    let price = meta.fulldayPrice > 0 ? meta.fulldayPrice : meta.regularMarketPrice;
     
     // If market is closed or price is 0, get the last available close price
     if (!price || price === 0) {
