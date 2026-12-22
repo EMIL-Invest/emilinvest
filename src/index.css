@@ -412,6 +412,179 @@ html[data-overgang="konkurranse"]::view-transition-new(root) {
     transform: translateY(24px);
   }
 }
+/* ------------------------------------------------------------------
+   Fra «Konkurranse» i toppmenyen. PRØVEVERSJON med tre forslag, valgt
+   med ?meny=a|b|c (se menyVariant i src/lib/sideovergang.ts).
+
+   a «Lista vokser»: synes lista på forsiden, brukes overgangen over.
+     Ellers ruller det grønne feltet ned fra menyen, tittelen kommer på
+     plass, og radene på tavla dukker opp én og én.
+   b «Ordet blir tittelen»: «Konkurranse» i menyen glir ned og vokser til
+     tittelen «Aksjekonkurransen», mens siden åpner seg i en sirkel fra
+     menyordet.
+   c «Skyv»: siden skyves til side og konkurransen kommer inn fra siden,
+     i samme retning som ordene står i menyen.
+
+   data-fase="ny" settes når den nye siden er tegnet, så navn kan gjelde
+   bare den ene siden.
+   ------------------------------------------------------------------ */
+html[data-overgang^="meny-"]::view-transition {
+  background: hsl(var(--background));
+}
+
+/* a */
+html[data-overgang="meny-a"][data-fase="ny"] .vt-felt {
+  view-transition-name: felt;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-tittel {
+  view-transition-name: tittel;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-tekst {
+  view-transition-name: tekst;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-tavle {
+  view-transition-name: tavle;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-1 {
+  view-transition-name: rad-1;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-2 {
+  view-transition-name: rad-2;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-3 {
+  view-transition-name: rad-3;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-4 {
+  view-transition-name: rad-4;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-5 {
+  view-transition-name: rad-5;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-6 {
+  view-transition-name: rad-6;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-7 {
+  view-transition-name: rad-7;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-8 {
+  view-transition-name: rad-8;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-9 {
+  view-transition-name: rad-9;
+}
+html[data-overgang="meny-a"][data-fase="ny"] .vt-rad-10 {
+  view-transition-name: rad-10;
+}
+html[data-overgang="meny-a"]::view-transition-old(root) {
+  animation: 600ms cubic-bezier(0.4, 0, 0.6, 1) both overgang-viker;
+}
+html[data-overgang="meny-a"]::view-transition-new(root) {
+  animation: 350ms ease-out 260ms both overgang-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(felt) {
+  animation: 550ms cubic-bezier(0.2, 0.7, 0.2, 1) both overgang-ruller-ned;
+}
+html[data-overgang="meny-a"]::view-transition-new(tittel) {
+  animation: 420ms cubic-bezier(0.2, 0.7, 0.3, 1) 200ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(tekst) {
+  animation: 420ms cubic-bezier(0.2, 0.7, 0.3, 1) 280ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(tavle) {
+  animation: 300ms ease-out 380ms both overgang-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-1) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 420ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-2) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 465ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-3) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 510ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-4) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 555ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-5) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 600ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-6) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 645ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-7) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 690ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-8) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 735ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-9) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 780ms both overgang-rad-inn;
+}
+html[data-overgang="meny-a"]::view-transition-new(rad-10) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 825ms both overgang-rad-inn;
+}
+
+/* b */
+html[data-overgang="meny-b"]:not([data-fase]) .vt-menyord,
+html[data-overgang="meny-b"][data-fase="ny"] .vt-tittel {
+  view-transition-name: tittel;
+}
+html[data-overgang="meny-b"]::view-transition-group(tittel) {
+  animation-duration: 700ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+html[data-overgang="meny-b"]::view-transition-old(root) {
+  animation: none;
+}
+html[data-overgang="meny-b"]::view-transition-new(root) {
+  animation: 650ms cubic-bezier(0.55, 0, 0.3, 1) both overgang-sirkel;
+}
+
+/* c */
+html[data-overgang="meny-c"]::view-transition-old(root) {
+  animation: 520ms cubic-bezier(0.65, 0, 0.35, 1) both overgang-skyves-ut;
+}
+html[data-overgang="meny-c"]::view-transition-new(root) {
+  animation: 520ms cubic-bezier(0.65, 0, 0.35, 1) both overgang-skyves-inn;
+}
+
+@keyframes overgang-viker {
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+}
+@keyframes overgang-ruller-ned {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes overgang-sirkel {
+  from {
+    clip-path: circle(0 at var(--zoom-x, 50%) var(--zoom-y, 0));
+  }
+  to {
+    clip-path: circle(150vmax at var(--zoom-x, 50%) var(--zoom-y, 0));
+  }
+}
+@keyframes overgang-skyves-ut {
+  to {
+    transform: translateX(calc(var(--retning, 1) * -30%));
+    opacity: 0.4;
+  }
+}
+@keyframes overgang-skyves-inn {
+  from {
+    transform: translateX(calc(var(--retning, 1) * 100%));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

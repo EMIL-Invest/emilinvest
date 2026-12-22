@@ -4,8 +4,12 @@ import { medOvergang } from "@/lib/sideovergang";
 
 interface Props extends LinkProps {
   to: string;
-  /** Navnet på overgangen, se «Sideoverganger» i index.css. */
-  overgang: string;
+  /**
+   * Navnet på overgangen, se «Sideoverganger» i index.css. Som funksjon
+   * velges den i klikkøyeblikket, og den kan også si hvilket element det
+   * zoomes mot. null = vanlig sidebytte uten overgang.
+   */
+  overgang: string | (() => { navn: string; mot?: Element | null } | null);
   /** Elementet det zoomes inn mot. Uten dette zoomes det mot lenken selv. */
   zoomMot?: RefObject<HTMLElement>;
   /**
@@ -27,11 +31,17 @@ const OvergangsLenke = forwardRef<HTMLAnchorElement, Props>(({ to, overgang, zoo
     onClick?.(e);
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
+    const valg = typeof overgang === "string" ? { navn: overgang } : overgang();
+    if (!valg) {
+      navigate(to);
+      return;
+    }
+    // Mål punktet før vi venter: lenken kan forsvinne (mobilmenyen lukkes)
+    const r = (valg.mot ?? zoomMot?.current ?? e.currentTarget).getBoundingClientRect();
     if (forbered) {
       await Promise.race([forbered().catch(() => undefined), new Promise((r) => setTimeout(r, 400))]);
     }
-    const r = (zoomMot?.current ?? e.currentTarget).getBoundingClientRect();
-    medOvergang(overgang, () => navigate(to), { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    medOvergang(valg.navn, () => navigate(to), { x: r.left + r.width / 2, y: r.top + r.height / 2 });
   };
 
   const forvarm = () => {
