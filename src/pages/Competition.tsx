@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -48,12 +48,13 @@ const Competition = () => {
   const [isJoining, setIsJoining] = useState(false);
 
   /**
-   * Fanen styres manuelt: en ny deltaker uten gyldig portefølje skal lande
-   * rett i Kjøp/Selg. Auth og deltakerdata kommer asynkront, så en ren
-   * defaultValue på <Tabs> rekker ikke - den er låst før dataene finnes.
+   * Siden åpner alltid på ledertavla for denne måneden: det er den lista
+   * fra forsiden glir over i. Før ble deltakere uten gyldig portefølje
+   * sendt rett til Kjøp og selg, og fordi deltakelsen lastes før
+   * aksjene, så siden ut som «0 aksjer» et øyeblikk og sendte alle dit.
+   * Nå går bare den som nettopp har meldt seg på, rett til handelen.
    */
   const [aktivFane, setAktivFane] = useState("leaderboard");
-  const [faneAutovalgt, setFaneAutovalgt] = useState(false);
   // Kjøp fra Min portefølje: bytt til handelsfanen med kjøpsdialogen åpen,
   // og gå tilbake til porteføljen når dialogen lukkes.
   const [kjoepTicker, setKjoepTicker] = useState<string | null>(null);
@@ -87,6 +88,7 @@ const Competition = () => {
         variant: "destructive",
       });
     } else {
+      setAktivFane("trade");
       toast({
         title: "Velkommen til konkurransen!",
         description: `Du har nå ${STARTING_CAPITAL.toLocaleString('nb-NO')} kr å investere.`,
@@ -110,14 +112,6 @@ const Competition = () => {
     return result;
   };
 
-  const antallAksjer = holdings.filter((h) => h.ticker !== "ASK").length;
-
-  useEffect(() => {
-    if (!faneAutovalgt && participant) {
-      if (antallAksjer < KRAV_ANTALL_AKSJER) setAktivFane("trade");
-      setFaneAutovalgt(true);
-    }
-  }, [faneAutovalgt, participant, antallAksjer]);
 
   const portfolioValue = participant
     ? calculatePortfolioValue(holdings, quotes)
