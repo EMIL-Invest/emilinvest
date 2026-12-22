@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { Menu, X, Trophy, LogIn, LogOut, Shield, UserCog, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import OvergangsLenke from "@/components/overgang/OvergangsLenke";
+import { forhåndshentTavle } from "@/lib/ledertavle";
 import { Link, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -11,6 +13,14 @@ import BrandLogo from "@/components/BrandLogo";
  * seksjoner lenger ned på forsiden, altså navigasjon til siden man
  * allerede står på. Menyen peker nå bare på egne sider.
  */
+/**
+ * Overgangen fra «Konkurranse» i menyen: ordet blir tittelen på
+ * konkurransesiden (se «meny» i index.css). Står man allerede der,
+ * skjer ingenting nytt.
+ */
+const velgKonkurranseOvergang = () =>
+  window.location.pathname === "/konkurranse" ? null : { navn: "meny" };
+
 const navLinks = [{ href: "#home", label: "Hjem" }];
 
 const Navbar = () => {
@@ -101,12 +111,15 @@ const Navbar = () => {
             >
               Portefølje
             </Link>
-            <Link
+            <OvergangsLenke
               to="/konkurranse"
-              className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+              overgang={velgKonkurranseOvergang}
+              forbered={forhåndshentTavle}
+              ventPaaForbered={false}
+              className="vt-menyord text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
             >
               Konkurranse
-            </Link>
+            </OvergangsLenke>
             <Link
               to="/spill"
               className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
@@ -184,14 +197,17 @@ const Navbar = () => {
             >
               Portefølje
             </Link>
-            <Link
+            <OvergangsLenke
               to="/konkurranse"
+              overgang={velgKonkurranseOvergang}
+              forbered={forhåndshentTavle}
+              ventPaaForbered={false}
               onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2 py-3 text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+              className="vt-menyord flex items-center gap-2 py-3 text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
             >
               <Trophy className="w-4 h-4" />
               Konkurranse
-            </Link>
+            </OvergangsLenke>
             <Link
               to="/spill"
               onClick={() => setIsOpen(false)}

@@ -412,6 +412,38 @@ html[data-overgang="konkurranse"]::view-transition-new(root) {
     transform: translateY(24px);
   }
 }
+/* ------------------------------------------------------------------
+   «meny», fra «Konkurranse» i toppmenyen («Ordet blir tittelen»):
+   menyordet glir ned og vokser til tittelen «Aksjekonkurransen», mens
+   konkurransesiden åpner seg i en sirkel fra menyordet.
+
+   data-fase="ny" settes når den nye siden er tegnet, så menyordet bare
+   har navnet på den gamle siden og tittelen bare på den nye.
+   ------------------------------------------------------------------ */
+html[data-overgang="meny"]:not([data-fase]) .vt-menyord,
+html[data-overgang="meny"][data-fase="ny"] .vt-tittel {
+  view-transition-name: tittel;
+}
+html[data-overgang="meny"]::view-transition-group(tittel) {
+  animation-duration: 700ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+html[data-overgang="meny"]::view-transition-old(root) {
+  animation: none;
+}
+html[data-overgang="meny"]::view-transition-new(root) {
+  animation: 650ms cubic-bezier(0.55, 0, 0.3, 1) both overgang-sirkel;
+}
+
+@keyframes overgang-sirkel {
+  from {
+    clip-path: circle(0 at var(--zoom-x, 50%) var(--zoom-y, 0));
+  }
+  to {
+    clip-path: circle(150vmax at var(--zoom-x, 50%) var(--zoom-y, 0));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

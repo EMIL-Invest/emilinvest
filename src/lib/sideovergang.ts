@@ -42,6 +42,9 @@ export const medOvergang = (navn: string, oppdater: () => void, punkt?: { x: num
 
   const overgang = doc.startViewTransition(() => {
     flushSync(oppdater);
+    // Skiller gammel og ny side i CSS-en: noen navn skal bare gjelde den
+    // ene siden (for eksempel menyordet som blir til tittelen)
+    html.dataset.fase = "ny";
     // Ny side starter på toppen. RullTilToppen gjør det samme, men da
     // kan det skje etter at nettleseren har tatt bildet av den nye siden.
     window.scrollTo(0, 0);
@@ -49,6 +52,7 @@ export const medOvergang = (navn: string, oppdater: () => void, punkt?: { x: num
 
   overgang.finished.finally(() => {
     delete html.dataset.overgang;
+    delete html.dataset.fase;
     html.style.removeProperty("--zoom-x");
     html.style.removeProperty("--zoom-y");
   });
