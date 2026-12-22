@@ -12,6 +12,8 @@ interface StockQuote {
   change: number;
   changePercent: number;
   currency: string;
+  /** Satt når Yahoo ikke svarte og prisen er siste lagrede, eldre enn ett minutt. */
+  foreldet?: boolean;
 }
 
 // Validation constants
@@ -27,7 +29,11 @@ interface RateLimitRecord {
 }
 
 const rateLimitMap = new Map<string, RateLimitRecord>();
-const RATE_LIMIT = 20; // Max requests per window
+// Per nettverk (IP). Skolenett deler én adresse, så den må tåle mange
+// samtidige. Det er ikke denne som beskytter Yahoo: det gjør de delte
+// kursene under, som gjør at Yahoo spørres høyst én gang i minuttet per
+// aksje uansett hvor mange som er inne.
+const RATE_LIMIT = 120; // Max requests per window
 const RATE_WINDOW = 60000; // 1 minute in milliseconds
 const MAX_BACKOFF = 300000; // Maximum block time: 5 minutes
 
@@ -322,6 +328,141 @@ async function fetchYahooQuote(originalTicker: string): Promise<StockQuote | nul
   }
 }
 
+// ============================================================
+// DELTE KURSER
+// Alle besøkende deler kursene i stock_price_cache. En kurs som er hentet
+// det siste minuttet, brukes som den er. Er den eldre, «tar» ett kall den
+// (hentes_til settes i samme UPDATE, som databasen gjør atomisk per rad),
+// og bare det kallet spør Yahoo. Andre kall samtidig får den lagrede
+// kursen, som da er høyst litt over ett minutt gammel. Slik spør vi Yahoo
+// høyst omtrent én gang i minuttet per aksje, også når funksjonen kjører
+// i flere instanser samtidig.
+//
+// updated_at oppdateres bare når kursen faktisk er hentet fra Yahoo.
+// Kjøp og salg i konkurransen godtar bare kurser som er yngre enn 15
+// minutter (se 30_hele_aksjer.sql), så en gammel lagret kurs kan aldri
+// brukes til å handle.
+// ============================================================
+const FERSK_MS = 60 * 1000;
+const HENTEFRIST_MS = 15 * 1000;
+
+interface CacheRad {
+  ticker: string;
+  price: number;
+  change: number | null;
+  change_percent: number | null;
+  updated_at: string;
+}
+
+// deno-lint-ignore no-explicit-any
+type Admin = any;
+
+function fraCache(r: CacheRad, foreldet: boolean): StockQuote {
+  return {
+    ticker: r.ticker,
+    price: Number(r.price),
+    change: Number(r.change ?? 0),
+    changePercent: Number(r.change_percent ?? 0),
+    currency: "NOK",
+    ...(foreldet ? { foreldet: true } : {}),
+  };
+}
+
+async function hentKurser(admin: Admin, tickere: string[], tving = false): Promise<StockQuote[]> {
+  const naa = Date.now();
+  const { data: rader, error } = await admin
+    .from("stock_price_cache")
+    .select("ticker, price, change, change_percent, updated_at")
+    .in("ticker", tickere);
+  if (error) console.error("Klarte ikke å lese priscachen:", error.message);
+  const lagret = new Map<string, CacheRad>(((rader ?? []) as CacheRad[]).map((r) => [r.ticker, r]));
+
+  const svar = new Map<string, StockQuote>();
+  const gamle: string[] = [];
+  const nye: string[] = [];
+  for (const t of tickere) {
+    const r = lagret.get(t);
+    if (!r) nye.push(t);
+    else if (!tving && naa - new Date(r.updated_at).getTime() < FERSK_MS && r.change !== null) svar.set(t, fraCache(r, false));
+    else gamle.push(t);
+  }
+
+  // Ta de gamle: bare rader ingen andre holder på med akkurat nå
+  let mine: string[] = [];
+  if (gamle.length > 0) {
+    const { data: tatt, error: feil } = await admin
+      .from("stock_price_cache")
+      .update({ hentes_til: new Date(naa + HENTEFRIST_MS).toISOString() })
+      .in("ticker", gamle)
+      .or(`hentes_til.is.null,hentes_til.lt.${new Date(naa).toISOString()}`)
+      .select("ticker");
+    if (feil) console.error("Klarte ikke å ta kurser:", feil.message);
+    mine = ((tatt ?? []) as { ticker: string }[]).map((r) => r.ticker);
+  }
+  const minSet = new Set(mine);
+  // Det et annet kall henter akkurat nå: bruk det som er lagret
+  for (const t of gamle) {
+    if (!minSet.has(t)) svar.set(t, fraCache(lagret.get(t)!, true));
+  }
+
+  // Hent fra Yahoo: de vi tok, og aksjer som aldri er hentet før
+  const hentes = [...mine, ...nye];
+  if (hentes.length > 0) {
+    const ferske = await Promise.all(hentes.map((t) => fetchYahooQuote(t)));
+    const lagres: Record<string, unknown>[] = [];
+    hentes.forEach((t, i) => {
+      const q = ferske[i];
+      if (q && q.price > 0) {
+        svar.set(t, q);
+        lagres.push({
+          ticker: q.ticker,
+          price: q.price,
+          change: q.change,
+          change_percent: q.changePercent,
+          updated_at: new Date().toISOString(),
+          hentes_til: null,
+        });
+      } else if (lagret.has(t)) {
+        // Yahoo svarte ikke: siste lagrede kurs, merket som foreldet.
+        // hentes_til står til fristen går ut, som en liten pause før neste forsøk.
+        svar.set(t, fraCache(lagret.get(t)!, true));
+      }
+    });
+    if (lagres.length > 0) {
+      const { error: lagreFeil } = await admin.from("stock_price_cache").upsert(lagres, { onConflict: "ticker" });
+      if (lagreFeil) console.error("Klarte ikke å oppdatere priscachen:", lagreFeil.message);
+    }
+    console.log(`Yahoo: ${lagres.length} av ${hentes.length} hentet, ${tickere.length - hentes.length} fra delte kurser`);
+  }
+
+  return tickere.map((t) => svar.get(t)).filter((q): q is StockQuote => !!q && q.price > 0);
+}
+
+/**
+ * Daglig lagring (pg_cron, se 33_delte_kurser.sql): henter alle aksjer
+ * i aksjelisten, konkurransen og komiteens portefølje, også dem ingen
+ * har sett på. Da er ingen lagret kurs eldre enn ett døgn.
+ */
+async function hentAlleDaglig(admin: Admin): Promise<number> {
+  const [a, b, c] = await Promise.all([
+    admin.from("oslo_stocks").select("ticker").eq("is_active", true),
+    admin.from("competition_portfolios").select("ticker"),
+    admin.from("portfolio_holdings").select("ticker, holding_type"),
+  ]);
+  const alle = new Set<string>();
+  for (const r of (a.data ?? []) as { ticker: string }[]) alle.add(r.ticker);
+  for (const r of (b.data ?? []) as { ticker: string }[]) if (r.ticker !== "ASK") alle.add(r.ticker);
+  for (const r of (c.data ?? []) as { ticker: string; holding_type: string }[]) if (r.holding_type === "stock") alle.add(r.ticker);
+  const liste = [...alle].filter((t) => TICKER_REGEX.test(t));
+  let antall = 0;
+  // Små bolker, så vi ikke sender hundrevis av kall til Yahoo samtidig
+  for (let i = 0; i < liste.length; i += 25) {
+    const q = await hentKurser(admin, liste.slice(i, i + 25), true);
+    antall += q.length;
+  }
+  return antall;
+}
+
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -354,8 +495,29 @@ serve(async (req) => {
       );
     }
 
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
     const body = await req.json().catch(() => ({}));
     const { tickers } = body;
+
+    // Daglig lagring fra pg_cron
+    const cronSecret = req.headers.get("x-cron-secret");
+    if (body?.daglig === true) {
+      const forventet = Deno.env.get("CRON_SECRET");
+      if (!forventet || cronSecret !== forventet) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const antall = await hentAlleDaglig(supabaseAdmin);
+      return new Response(JSON.stringify({ success: true, lagret: antall }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Validate tickers array exists and is an array
     if (!tickers || !Array.isArray(tickers)) {
@@ -400,38 +562,7 @@ serve(async (req) => {
       validTickers.push(trimmedTicker);
     }
 
-    console.log("Fetching prices for:", validTickers);
-
-    // Fetch all quotes in parallel
-    const quotes = await Promise.all(
-      validTickers.map((ticker: string) => fetchYahooQuote(ticker))
-    );
-
-    const validQuotes = quotes.filter((q): q is StockQuote => q !== null && q.price > 0);
-
-    console.log("Fetched quotes:", validQuotes.length, "of", validTickers.length);
-
-    // Oppdater serverens priscache — konkurransens kjøp/salg-funksjoner
-    // validerer klientens oppgitte pris mot denne (anti-juks).
-    try {
-      const supabaseAdmin = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      );
-      const rows = validQuotes.map((q) => ({
-        ticker: q.ticker,
-        price: q.price,
-        updated_at: new Date().toISOString(),
-      }));
-      if (rows.length > 0) {
-        const { error: cacheError } = await supabaseAdmin
-          .from("stock_price_cache")
-          .upsert(rows, { onConflict: "ticker" });
-        if (cacheError) console.error("Klarte ikke å oppdatere priscachen:", cacheError.message);
-      }
-    } catch (cacheErr) {
-      console.error("Priscache-feil:", cacheErr);
-    }
+    const validQuotes = await hentKurser(supabaseAdmin, [...new Set(validTickers)]);
 
     return new Response(
       JSON.stringify({ quotes: validQuotes, timestamp: new Date().toISOString() }),
