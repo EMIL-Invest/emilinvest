@@ -18,13 +18,15 @@ interface Props extends LinkProps {
    * neste side står ferdig tegnet når overgangen tar bildet av den.
    */
   forbered?: () => Promise<unknown>;
+  /** false = start overgangen med en gang; forbered brukes da bare til å varme opp. */
+  ventPaaForbered?: boolean;
 }
 
 /**
  * En vanlig lenke som bytter side med en animert overgang. Ctrl/Cmd-klikk
  * og midtklikk oppfører seg som før (ny fane), uten animasjon.
  */
-const OvergangsLenke = forwardRef<HTMLAnchorElement, Props>(({ to, overgang, zoomMot, forbered, onClick, ...rest }, ref) => {
+const OvergangsLenke = forwardRef<HTMLAnchorElement, Props>(({ to, overgang, zoomMot, forbered, ventPaaForbered = true, onClick, ...rest }, ref) => {
   const navigate = useNavigate();
 
   const klikk = async (e: MouseEvent<HTMLAnchorElement>) => {
@@ -38,9 +40,10 @@ const OvergangsLenke = forwardRef<HTMLAnchorElement, Props>(({ to, overgang, zoo
     }
     // Mål punktet før vi venter: lenken kan forsvinne (mobilmenyen lukkes)
     const r = (valg.mot ?? zoomMot?.current ?? e.currentTarget).getBoundingClientRect();
-    if (forbered) {
+    if (forbered && ventPaaForbered) {
       await Promise.race([forbered().catch(() => undefined), new Promise((r) => setTimeout(r, 400))]);
     }
+    if (forbered && !ventPaaForbered) forbered().catch(() => undefined);
     medOvergang(valg.navn, () => navigate(to), { x: r.left + r.width / 2, y: r.top + r.height / 2 });
   };
 

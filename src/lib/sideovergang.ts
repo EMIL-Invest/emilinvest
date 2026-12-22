@@ -25,24 +25,6 @@ export const stoetterOvergang = () =>
   !!(document as MedOvergang).startViewTransition &&
   !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/**
- * PRØVEVERSJON: tre forslag til overgangen fra «Konkurranse» i menyen,
- * valgt med ?meny=a|b|c i adressen og husket i nettleseren. Fjernes når
- * Max har valgt.
- */
-export const menyVariant = (): string => {
-  try {
-    const fraAdresse = new URLSearchParams(window.location.search).get("meny");
-    if (fraAdresse && ["a", "b", "c"].includes(fraAdresse)) {
-      localStorage.setItem("meny-variant", fraAdresse);
-      return fraAdresse;
-    }
-    return localStorage.getItem("meny-variant") ?? "a";
-  } catch {
-    return "a";
-  }
-};
-
 export const medOvergang = (navn: string, oppdater: () => void, punkt?: { x: number; y: number }) => {
   const doc = document as MedOvergang;
   if (!stoetterOvergang() || !doc.startViewTransition) {

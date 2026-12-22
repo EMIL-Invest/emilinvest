@@ -3,7 +3,6 @@ import { Menu, X, Trophy, LogIn, LogOut, Shield, UserCog, Layers } from "lucide-
 import { Button } from "@/components/ui/button";
 import OvergangsLenke from "@/components/overgang/OvergangsLenke";
 import { forhåndshentTavle } from "@/lib/ledertavle";
-import { menyVariant } from "@/lib/sideovergang";
 import { Link, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -15,24 +14,12 @@ import BrandLogo from "@/components/BrandLogo";
  * allerede står på. Menyen peker nå bare på egne sider.
  */
 /**
- * Overgangen fra «Konkurranse» i menyen (prøveversjon, se menyVariant).
- * I forslag A brukes samme overgang som knappen på forsiden når lista
- * synes på skjermen; ellers ruller det grønne feltet ned fra menyen.
+ * Overgangen fra «Konkurranse» i menyen: ordet blir tittelen på
+ * konkurransesiden (se «meny» i index.css). Står man allerede der,
+ * skjer ingenting nytt.
  */
-const velgKonkurranseOvergang = () => {
-  if (window.location.pathname === "/konkurranse") return null;
-  const variant = menyVariant();
-  if (variant === "a") {
-    const lista = document.querySelector(".vt-tavle");
-    const r = lista?.getBoundingClientRect();
-    if (lista && r && r.bottom > 64 && r.top < window.innerHeight) return { navn: "konkurranse", mot: lista };
-  }
-  // Retning for forslag C: fra høyre, eller fra venstre når man kommer fra
-  // en side som står til høyre for Konkurranse i menyen
-  const fraHoeyre = !["/spill", "/konto", "/admin"].some((s) => window.location.pathname.startsWith(s));
-  document.documentElement.style.setProperty("--retning", fraHoeyre ? "1" : "-1");
-  return { navn: `meny-${variant}` };
-};
+const velgKonkurranseOvergang = () =>
+  window.location.pathname === "/konkurranse" ? null : { navn: "meny" };
 
 const navLinks = [{ href: "#home", label: "Hjem" }];
 
@@ -128,6 +115,7 @@ const Navbar = () => {
               to="/konkurranse"
               overgang={velgKonkurranseOvergang}
               forbered={forhåndshentTavle}
+              ventPaaForbered={false}
               className="vt-menyord text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
             >
               Konkurranse
@@ -213,6 +201,7 @@ const Navbar = () => {
               to="/konkurranse"
               overgang={velgKonkurranseOvergang}
               forbered={forhåndshentTavle}
+              ventPaaForbered={false}
               onClick={() => setIsOpen(false)}
               className="vt-menyord flex items-center gap-2 py-3 text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
             >
