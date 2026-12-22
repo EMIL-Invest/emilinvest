@@ -8,24 +8,47 @@ interface Props extends LinkProps {
   overgang: string;
   /** Elementet det zoomes inn mot. Uten dette zoomes det mot lenken selv. */
   zoomMot?: RefObject<HTMLElement>;
+  /**
+   * Henter det neste side trenger, i forkant (når musa eller fingeren
+   * kommer på lenken). Ved klikk venter vi på det i maks 400 ms, slik at
+   * neste side står ferdig tegnet når overgangen tar bildet av den.
+   */
+  forbered?: () => Promise<unknown>;
 }
 
 /**
  * En vanlig lenke som bytter side med en animert overgang. Ctrl/Cmd-klikk
  * og midtklikk oppfører seg som før (ny fane), uten animasjon.
  */
-const OvergangsLenke = forwardRef<HTMLAnchorElement, Props>(({ to, overgang, zoomMot, onClick, ...rest }, ref) => {
+const OvergangsLenke = forwardRef<HTMLAnchorElement, Props>(({ to, overgang, zoomMot, forbered, onClick, ...rest }, ref) => {
   const navigate = useNavigate();
 
-  const klikk = (e: MouseEvent<HTMLAnchorElement>) => {
+  const klikk = async (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e);
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
+    if (forbered) {
+      await Promise.race([forbered().catch(() => undefined), new Promise((r) => setTimeout(r, 400))]);
+    }
     const r = (zoomMot?.current ?? e.currentTarget).getBoundingClientRect();
     medOvergang(overgang, () => navigate(to), { x: r.left + r.width / 2, y: r.top + r.height / 2 });
   };
 
-  return <Link ref={ref} to={to} onClick={klikk} {...rest} />;
+  const forvarm = () => {
+    forbered?.().catch(() => undefined);
+  };
+
+  return (
+    <Link
+      ref={ref}
+      to={to}
+      onClick={klikk}
+      onPointerEnter={forvarm}
+      onTouchStart={forvarm}
+      onFocus={forvarm}
+      {...rest}
+    />
+  );
 });
 OvergangsLenke.displayName = "OvergangsLenke";
 

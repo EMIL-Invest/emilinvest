@@ -141,13 +141,13 @@ const Competition = () => {
       <main className="pt-16 pb-28 md:pb-24">
         {/* Grønt toppfelt, samme bånd som på forsiden: invitasjon til venstre,
             dine tall (eller påmelding) til høyre under en gul strek */}
-        <section className="text-white" style={{ background: "hsl(var(--band))" }}>
+        <section className="vt-felt text-white" style={{ background: "hsl(var(--band))" }}>
           <div className="section-container grid lg:grid-cols-[1.1fr_1fr] gap-8 lg:gap-20 pt-8 pb-10 md:pt-14 md:pb-16">
             <div>
-              <h1 className="font-serif font-normal text-[40px] md:text-6xl leading-[1.02] tracking-[-0.015em]">
+              <h1 className="vt-tittel font-serif font-normal text-[40px] md:text-6xl leading-[1.02] tracking-[-0.015em]">
                 Aksjekonkurransen
               </h1>
-              <p className="text-white/75 text-base md:text-lg leading-relaxed mt-4 max-w-[32em]">
+              <p className="vt-tekst text-white/75 text-base md:text-lg leading-relaxed mt-4 max-w-[32em]">
                 Start med {STARTING_CAPITAL.toLocaleString("nb-NO")} kr i virtuell kapital, bygg din egen portefølje
                 og se om du slår oss. Beste avkastning hver måned vinner premie.
               </p>
@@ -291,6 +291,7 @@ const Competition = () => {
                     <LeaderboardTable 
                       entries={leaderboard.monthly}
                       laster={leaderboardLoading}
+                      overgangsmaal
                       currentParticipantId={participant?.id}
                       periodLabel="denne måneden"
                       quotes={quotes}
