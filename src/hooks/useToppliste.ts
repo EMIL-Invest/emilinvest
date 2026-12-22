@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { KRAV_ANTALL_AKSJER } from "@/hooks/useCompetition";
+import type { StockQuote } from "@/hooks/useCompetition";
+import { beregnTavle, hentGrunnlag, type Tavle } from "@/lib/ledertavle";
 
 /**
  * Lett variant av ledertavlen for forsiden.
@@ -31,19 +32,6 @@ export interface MinPlass {
   antallRangerte: number;
 }
 
-interface Deltaker {
-  id: string;
-  display_name: string;
-  monthly_start_value: number;
-}
-
-interface Post {
-  participant_id: string;
-  ticker: string;
-  quantity: number;
-  average_purchase_price: number;
-}
-
 interface Rad extends ToppNavn {
   kvalifisert: boolean;
   antallAksjer: number;
@@ -56,74 +44,56 @@ export const useToppliste = (antall = 3) => {
   const [laster, setLaster] = useState(true);
 
   const hent = useCallback(async () => {
-    const { data: deltakere, error } = await supabase
-      .from("competition_participants")
-      .select("id, display_name, monthly_start_value")
-      .eq("is_active", true);
-
-    if (error || !deltakere || deltakere.length === 0) {
+    const g = await hentGrunnlag();
+    if (!g || g.deltakere.length === 0) {
       setTopp([]);
       setAlle([]);
       setAntallDeltakere(0);
       setLaster(false);
       return;
     }
-    setAntallDeltakere(deltakere.length);
+    setAntallDeltakere(g.deltakere.length);
 
-    const { data: poster } = await supabase
-      .from("competition_portfolios")
-      .select("participant_id, ticker, quantity, average_purchase_price");
+    const vis = (tavle: Tavle) => {
+      // Samme utregning og rekkefølge som ledertavla på /konkurranse:
+      // kvalifiserte først, sortert på avkastning denne måneden
+      const rader: Rad[] = tavle.monthly
+        .map((e) => ({
+          id: e.participant_id,
+          navn: e.display_name,
+          avkastning: e.return_percentage,
+          kvalifisert: e.kvalifisert,
+          antallAksjer: e.antall_aksjer,
+        }))
+        .sort((a, b) => (a.kvalifisert === b.kvalifisert ? b.avkastning - a.avkastning : a.kvalifisert ? -1 : 1));
+      setAlle(rader);
+      setTopp(
+        rader
+          .filter((r) => r.kvalifisert)
+          .slice(0, antall)
+          .map(({ id, navn, avkastning }) => ({ id, navn, avkastning })),
+      );
+      setLaster(false);
+    };
 
-    const alle = (poster ?? []) as Post[];
-    const tickere = [...new Set(alle.map((p) => p.ticker).filter((t) => t !== "ASK"))];
-
-    // Live-kurser. Feiler kallet, faller vi tilbake på kjøpskurs - da
-    // blir avkastningen for lav, men ingen rad forsvinner.
-    const kurser: Record<string, number> = {};
-    if (tickere.length > 0) {
-      try {
-        const { data } = await supabase.functions.invoke("stock-prices", {
-          body: { tickers: tickere },
-        });
-        for (const q of data?.quotes ?? []) {
-          if (q?.ticker && q.price > 0) kurser[q.ticker] = q.price;
-        }
-      } catch {
-        // stille - fallback under
+    // Først siste kjente priser (priscachen), så live-kursene oppå.
+    // Før falt forsiden tilbake på KJØPSKURS når live-kallet feilet (for
+    // eksempel når kursfunksjonen sier «for mange forespørsler»), og da
+    // så deltakere som har tapt penger ut som om de hadde tjent mye.
+    vis(beregnTavle(g, g.cacheKurser));
+    if (g.tickere.length === 0) return;
+    try {
+      const { data } = await supabase.functions.invoke("stock-prices", {
+        body: { tickers: g.tickere },
+      });
+      const live: Record<string, StockQuote> = {};
+      for (const q of (data?.quotes ?? []) as StockQuote[]) {
+        if (q?.ticker && q.price > 0) live[q.ticker] = q;
       }
+      if (Object.keys(live).length > 0) vis(beregnTavle(g, { ...g.cacheKurser, ...live }));
+    } catch {
+      // stille - cacheprisene over står
     }
-
-    const rader = (deltakere as Deltaker[]).map((d) => {
-      const mine = alle.filter((p) => p.participant_id === d.id);
-      const verdi = mine.reduce((sum, p) => {
-        if (p.ticker === "ASK") return sum + Number(p.quantity);
-        const kurs = kurser[p.ticker] ?? Number(p.average_purchase_price);
-        return sum + kurs * Number(p.quantity);
-      }, 0);
-      const start = Number(d.monthly_start_value);
-      const aksjer = mine.filter((p) => p.ticker !== "ASK").length;
-      return {
-        id: d.id,
-        navn: d.display_name,
-        avkastning: start > 0 ? ((verdi - start) / start) * 100 : 0,
-        kvalifisert: aksjer >= KRAV_ANTALL_AKSJER,
-        antallAksjer: aksjer,
-      } satisfies Rad;
-    });
-
-    // Kvalifiserte først, sortert på avkastning - det er rangeringen.
-    const sortert = [...rader].sort((a, b) => {
-      if (a.kvalifisert !== b.kvalifisert) return a.kvalifisert ? -1 : 1;
-      return b.avkastning - a.avkastning;
-    });
-    setAlle(sortert);
-    setTopp(
-      sortert
-        .filter((r) => r.kvalifisert)
-        .slice(0, antall)
-        .map(({ id, navn, avkastning }) => ({ id, navn, avkastning }))
-    );
-    setLaster(false);
   }, [antall]);
 
   /**
