@@ -25,25 +25,6 @@ export const stoetterOvergang = () =>
   !!(document as MedOvergang).startViewTransition &&
   !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/**
- * PRØVEVERSJON: tre varianter av overgangen til konkurransen (a, b, c),
- * valgt med ?overgang=a|b|c i adressen og husket i nettleseren.
- * Fjernes når Max har valgt.
- */
-export const VARIANTER = ["a", "b", "c"] as const;
-export const valgtVariant = (): string => {
-  try {
-    const fraAdresse = new URLSearchParams(window.location.search).get("overgang");
-    if (fraAdresse && (VARIANTER as readonly string[]).includes(fraAdresse)) {
-      localStorage.setItem("overgang-variant", fraAdresse);
-      return fraAdresse;
-    }
-    return localStorage.getItem("overgang-variant") ?? "a";
-  } catch {
-    return "a";
-  }
-};
-
 export const medOvergang = (navn: string, oppdater: () => void, punkt?: { x: number; y: number }) => {
   const doc = document as MedOvergang;
   if (!stoetterOvergang() || !doc.startViewTransition) {
