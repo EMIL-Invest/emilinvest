@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { User } from "@supabase/supabase-js";
 import { isExchangeOpen, getExchangeFromTicker, getExchangeInfo, getExchangeName } from "@/lib/exchangeHours";
 import { KRAV_ANTALL_AKSJER } from "@/lib/konkurranseregler";
+import { beregnTavle, hentGrunnlag, lagreTavle, sisteKjenteTavle, TOM_TAVLE, type Tavle } from "@/lib/ledertavle";
 
 export interface OsloStock {
   id: string;
@@ -71,23 +72,29 @@ export const useCompetition = () => {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
   const [availableStocks, setAvailableStocks] = useState<OsloStock[]>([]);
   const [quotes, setQuotes] = useState<Record<string, StockQuote>>({});
-  const [leaderboard, setLeaderboard] = useState<{
-    monthly: LeaderboardEntry[];
-    yearly: LeaderboardEntry[];
-    all_time: LeaderboardEntry[];
-  }>({ monthly: [], yearly: [], all_time: [] });
+  // Er tavla nettopp hentet (for eksempel av forsiden i forkant), vises
+  // den med en gang, uten plassholdere
+  const [leaderboard, setLeaderboard] = useState<Tavle>(() => sisteKjenteTavle() ?? TOM_TAVLE);
   const [loading, setLoading] = useState(true);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(() => !sisteKjenteTavle());
+  // Om vi vet hvem som er logget inn ennå. Før dette er «ingen bruker»
+  // bare ukjent, ikke et svar.
+  const [authKlar, setAuthKlar] = useState(false);
   const [quotesLoading, setQuotesLoading] = useState(false);
 
   // Fetch auth user
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
+      setAuthKlar(true);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        setUser(session?.user ?? null);
+        // Samme bruker = samme objekt, ellers hentes deltakelsen på nytt
+        // ved hver tokenfornyelse og siden tegnes om uten grunn
+        const neste = session?.user ?? null;
+        setUser((forrige) => (forrige?.id === neste?.id ? forrige : neste));
       }
     );
 
@@ -222,113 +229,41 @@ export const useCompetition = () => {
     return cashHolding ? Number(cashHolding.quantity) : 0;
   }, [holdings]);
 
-  // Fetch all participants for leaderboard
-  const fetchLeaderboard = useCallback(async () => {
-    const { data: participants, error } = await supabase
-      .from("competition_participants")
-      .select("*")
-      .eq("is_active", true);
+  // Ledertavlen. Først med siste kjente priser fra priscachen, så tavla
+  // står på plass med en gang; så med live-kursene. Henting og utregning
+  // bor i src/lib/ledertavle.ts, slik at forsiden kan hente i forkant.
+  const fetchLeaderboard = useCallback(async (maksAlder = 30_000) => {
+    const g = await hentGrunnlag(maksAlder);
+    if (!g) return;
 
-    if (error) {
-      console.error("Error fetching participants:", error);
-      return;
-    }
-
-    if (!participants || participants.length === 0) {
-      setLeaderboard({ monthly: [], yearly: [], all_time: [] });
-      return;
-    }
-
-    // Fetch all holdings
-    const { data: allHoldings, error: holdingsError } = await supabase
-      .from("competition_portfolios")
-      .select("*");
-
-    if (holdingsError) {
-      console.error("Error fetching all holdings:", holdingsError);
-      return;
-    }
-
-    // Get unique tickers for quotes
-    const tickers = [...new Set(allHoldings?.filter(h => h.ticker !== "ASK").map(h => h.ticker) || [])];
-    
-    // Fetch quotes directly and use them immediately (avoid stale closure)
-    const freshQuotes: Record<string, StockQuote> = {};
-    if (tickers.length > 0) {
-      try {
-        const { data, error: quotesError } = await supabase.functions.invoke("stock-prices", {
-          body: { tickers },
-        });
-
-        if (!quotesError && data?.quotes) {
-          data.quotes.forEach((q: StockQuote) => {
-            freshQuotes[q.ticker] = q;
-          });
-          // Also update the quotes state for other components
-          setQuotes(prev => ({ ...prev, ...freshQuotes }));
-        }
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "Unknown error";
-        console.error("Error fetching quotes for leaderboard:", errorMessage);
-      }
-    }
-
-    // Calculate values and returns for each participant using fresh quotes
-    const calculateEntries = (periodType: "monthly" | "yearly" | "all_time"): LeaderboardEntry[] => {
-      const entries: LeaderboardEntry[] = [];
-
-      for (const p of participants) {
-        const participantHoldings = allHoldings?.filter(h => h.participant_id === p.id) || [];
-        const portfolioValue = calculatePortfolioValue(participantHoldings, freshQuotes);
-        
-        let startValue: number;
-        switch (periodType) {
-          case "monthly":
-            startValue = Number(p.monthly_start_value);
-            break;
-          case "yearly":
-            startValue = Number(p.yearly_start_value);
-            break;
-          default:
-            startValue = Number(p.all_time_start_value);
-        }
-
-        const returnPercentage = startValue > 0 
-          ? ((portfolioValue - startValue) / startValue) * 100 
-          : 0;
-
-        const antallAksjer = participantHoldings.filter((h) => h.ticker !== "ASK").length;
-
-        entries.push({
-          participant_id: p.id,
-          display_name: p.display_name,
-          portfolio_value: portfolioValue,
-          return_percentage: returnPercentage,
-          rank: 0,
-          antall_aksjer: antallAksjer,
-          kvalifisert: antallAksjer >= KRAV_ANTALL_AKSJER,
-        });
-      }
-
-      // Sorter på avkastning, men ranger bare dem som oppfyller
-      // diversifiseringskravet. De øvrige får rank 0 og vises i en egen
-      // gruppe under tabellen, slik at det er tydelig hva som mangler.
-      entries.sort((a, b) => b.return_percentage - a.return_percentage);
-
-      let plassering = 0;
-      entries.forEach((entry) => {
-        entry.rank = entry.kvalifisert ? ++plassering : 0;
-      });
-
-      return entries;
+    const vis = (tavle: Tavle) => {
+      lagreTavle(tavle);
+      setLeaderboard(tavle);
+      setLeaderboardLoading(false);
     };
 
-    setLeaderboard({
-      monthly: calculateEntries("monthly"),
-      yearly: calculateEntries("yearly"),
-      all_time: calculateEntries("all_time"),
-    });
-  }, [calculatePortfolioValue]);
+    vis(beregnTavle(g, g.cacheKurser));
+    if (g.tickere.length === 0) return;
+
+    try {
+      const { data, error: quotesError } = await supabase.functions.invoke("stock-prices", {
+        body: { tickers: g.tickere },
+      });
+
+      if (!quotesError && data?.quotes) {
+        const live: Record<string, StockQuote> = {};
+        data.quotes.forEach((q: StockQuote) => {
+          live[q.ticker] = q;
+        });
+        // Also update the quotes state for other components
+        setQuotes((prev) => ({ ...prev, ...live }));
+        vis(beregnTavle(g, { ...g.cacheKurser, ...live }));
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Unknown error";
+      console.error("Error fetching quotes for leaderboard:", errorMessage);
+    }
+  }, []);
 
   // Join competition (atomic via database function: deltaker + startkapital i én transaksjon)
   const joinCompetition = async (displayName: string): Promise<{ error: Error | null }> => {
@@ -512,17 +447,18 @@ export const useCompetition = () => {
     return { allowed: true };
   };
 
-  // Initial data load
+  // Aksjelisten trengs bare i Kjøp og selg, så siden venter ikke på den
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      await fetchStocks();
-      await fetchParticipant();
-      setLoading(false);
-    };
+    fetchStocks();
+  }, [fetchStocks]);
 
-    loadData();
-  }, [fetchStocks, fetchParticipant]);
+  // Siden er klar når vi vet hvem du er og har hentet deltakelsen din.
+  // Før ble loading satt til true på nytt hver gang innloggingen ble
+  // kjent, slik at «Laster» blinket to ganger og siden hoppet.
+  useEffect(() => {
+    if (!authKlar) return;
+    fetchParticipant().finally(() => setLoading(false));
+  }, [authKlar, fetchParticipant]);
 
   // Vis siste kjente priser med en gang (ett raskt databasekall), så
   // porteføljeverdi og avkastning er riktige før live-kursene er hentet.
@@ -574,7 +510,7 @@ export const useCompetition = () => {
   // Fetch leaderboard periodically (less often since it uses cached quotes)
   useEffect(() => {
     fetchLeaderboard();
-    const interval = setInterval(fetchLeaderboard, 60 * 1000); // Every 60 seconds
+    const interval = setInterval(() => fetchLeaderboard(0), 60 * 1000); // Every 60 seconds
     return () => clearInterval(interval);
   }, [fetchLeaderboard]);
 
@@ -586,6 +522,7 @@ export const useCompetition = () => {
     quotes,
     leaderboard,
     loading,
+    leaderboardLoading,
     quotesLoading,
     joinCompetition,
     buyStock,

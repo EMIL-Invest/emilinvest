@@ -123,7 +123,7 @@ const HeroSection = () => {
       )}
 
       {/* 3) Grønt felt */}
-      <div id="portefolje-topp" className="text-white -mt-px" style={{ background: "hsl(var(--band))" }}>
+      <div id="portefolje-topp" className="vt-felt text-white -mt-px" style={{ background: "hsl(var(--band))" }}>
         <div className="section-container grid lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-20 pt-5 md:pt-7 pb-16 md:pb-20">
           <div>
             <div className="flex justify-between text-sm text-white/65">

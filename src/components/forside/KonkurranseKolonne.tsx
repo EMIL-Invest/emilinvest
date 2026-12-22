@@ -1,4 +1,6 @@
-import { Link } from "react-router-dom";
+import { useRef } from "react";
+import OvergangsLenke from "@/components/overgang/OvergangsLenke";
+import { forhåndshentTavle } from "@/lib/ledertavle";
 import { useToppliste } from "@/hooks/useToppliste";
 import { useMinDeltaker } from "@/hooks/useMinDeltaker";
 import { KRAV_ANTALL_AKSJER } from "@/hooks/useCompetition";
@@ -20,6 +22,8 @@ const KonkurranseKolonne = () => {
   const { topp, laster, finnPlass } = useToppliste(3);
   const { deltakerId, innlogget } = useMinDeltaker();
   const min = finnPlass(deltakerId);
+  // Lista det zoomes inn mot når man går videre til konkurransen
+  const tavle = useRef<HTMLDivElement>(null);
   const erPaaToppen = !!deltakerId && topp.some((t) => t.id === deltakerId);
 
   let minRad: { tekst: string; avkastning?: number; lenke: string } | null = null;
@@ -34,12 +38,13 @@ const KonkurranseKolonne = () => {
 
   return (
     <div className="border-t-2 pt-6" style={{ borderColor: "hsl(var(--competition))" }}>
-      <h2 className="font-serif text-4xl md:text-[44px] leading-[1.05] text-white">Aksjekonkurransen</h2>
-      <p className="text-[16.5px] leading-relaxed text-white/75 mt-3 mb-6 max-w-md">
+      <h2 className="vt-tittel font-serif text-4xl md:text-[44px] leading-[1.05] text-white">Aksjekonkurransen</h2>
+      <p className="vt-tekst text-[16.5px] leading-relaxed text-white/75 mt-3 mb-6 max-w-md">
         Start med 100 000 kr i virtuell kapital, bygg din egen portefølje og se om du slår oss. Beste
         avkastning hver måned vinner premie.
       </p>
 
+      <div ref={tavle} className="vt-tavle">
       <div className="flex justify-between text-sm text-white/55 mb-1">
         <span>Ledere i {maaned}</span>
         <span>avkastning</span>
@@ -60,7 +65,7 @@ const KonkurranseKolonne = () => {
       ) : (
         <ol>
           {topp.map((t, i) => (
-            <li key={t.id} className="flex gap-3.5 py-[11px] border-t border-white/15 text-[15px] text-white">
+            <li key={t.id} className={`vt-rad-${i + 1} flex gap-3.5 py-[11px] border-t border-white/15 text-[15px] text-white`}>
               <span className="w-3.5 tabular-nums" style={i === 0 ? { color: "hsl(var(--competition))" } : { opacity: 0.6 }}>
                 {i + 1}
               </span>
@@ -77,6 +82,7 @@ const KonkurranseKolonne = () => {
           ))}
         </ol>
       )}
+      </div>
       {minRad && (
         <p className="flex items-center justify-between gap-4 border-t border-dashed border-white/25 pt-3 text-sm text-white">
           <span>
@@ -85,19 +91,22 @@ const KonkurranseKolonne = () => {
               <span className={`tabular-nums ${farge(minRad.avkastning)}`}>{prosent(minRad.avkastning)}</span>
             )}
           </span>
-          <Link to="/konkurranse" className="font-semibold whitespace-nowrap hover:underline underline-offset-4" style={{ color: "hsl(var(--competition))" }}>
+          <OvergangsLenke to="/konkurranse" overgang="konkurranse" zoomMot={tavle} forbered={forhåndshentTavle} className="font-semibold whitespace-nowrap hover:underline underline-offset-4" style={{ color: "hsl(var(--competition))" }}>
             {minRad.lenke}
-          </Link>
+          </OvergangsLenke>
         </p>
       )}
 
-      <Link
+      <OvergangsLenke
         to="/konkurranse"
+        overgang="konkurranse"
+        zoomMot={tavle}
+        forbered={forhåndshentTavle}
         className="knapp-skraa inline-block mt-6 px-8 py-3.5 font-semibold text-[15px] focus-visible:underline underline-offset-4"
         style={{ background: "hsl(var(--competition))", color: "hsl(var(--competition-foreground))" }}
       >
         {deltakerId ? "Gå til konkurransen" : "Bli med i konkurransen"}
-      </Link>
+      </OvergangsLenke>
     </div>
   );
 };

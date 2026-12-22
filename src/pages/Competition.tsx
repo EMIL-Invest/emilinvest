@@ -31,6 +31,7 @@ const Competition = () => {
     quotes,
     leaderboard,
     loading,
+    leaderboardLoading,
     quotesLoading,
     joinCompetition,
     buyStock,
@@ -132,20 +133,6 @@ const Competition = () => {
     ? ((portfolioValue - startValue) / startValue) * 100
     : 0;
 
-  if (loading) {
-    return (
-      <div className="min-h-screen">
-        <Navbar />
-        <main className="py-24">
-          <div className="section-container text-center">
-            <p className="text-muted-foreground">Laster konkurranse...</p>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen">
       <Navbar />
@@ -154,13 +141,13 @@ const Competition = () => {
       <main className="pt-16 pb-28 md:pb-24">
         {/* Grønt toppfelt, samme bånd som på forsiden: invitasjon til venstre,
             dine tall (eller påmelding) til høyre under en gul strek */}
-        <section className="text-white" style={{ background: "hsl(var(--band))" }}>
+        <section className="vt-felt text-white" style={{ background: "hsl(var(--band))" }}>
           <div className="section-container grid lg:grid-cols-[1.1fr_1fr] gap-8 lg:gap-20 pt-8 pb-10 md:pt-14 md:pb-16">
             <div>
-              <h1 className="font-serif font-normal text-[40px] md:text-6xl leading-[1.02] tracking-[-0.015em]">
+              <h1 className="vt-tittel font-serif font-normal text-[40px] md:text-6xl leading-[1.02] tracking-[-0.015em]">
                 Aksjekonkurransen
               </h1>
-              <p className="text-white/75 text-base md:text-lg leading-relaxed mt-4 max-w-[32em]">
+              <p className="vt-tekst text-white/75 text-base md:text-lg leading-relaxed mt-4 max-w-[32em]">
                 Start med {STARTING_CAPITAL.toLocaleString("nb-NO")} kr i virtuell kapital, bygg din egen portefølje
                 og se om du slår oss. Beste avkastning hver måned vinner premie.
               </p>
@@ -172,7 +159,17 @@ const Competition = () => {
             </div>
 
             <div className="border-t-2 pt-6 self-end" style={{ borderColor: "hsl(var(--competition))" }}>
-              {!user && (
+              {/* Mens vi finner ut om du er med: plassholdere i samme form,
+                  så siden står stille i stedet for å hoppe når tallene kommer */}
+              {loading && (
+                <div aria-hidden="true" className="animate-pulse">
+                  <div className="h-4 w-40 rounded bg-white/10" />
+                  <div className="h-[52px] md:h-[62px] w-64 rounded bg-white/10 mt-4 mb-4" />
+                  <div className="h-4 w-56 rounded bg-white/10" />
+                </div>
+              )}
+
+              {!loading && !user && (
                 <>
                   <p className="font-serif text-2xl md:text-3xl leading-tight">Logg inn for å være med</p>
                   <p className="text-white/70 mt-2 mb-6">Det er gratis og åpent for alle studenter.</p>
@@ -187,7 +184,7 @@ const Competition = () => {
                 </>
               )}
 
-              {user && !participant && (
+              {!loading && user && !participant && (
                 <>
                   <p className="font-serif text-2xl md:text-3xl leading-tight">Meld deg på</p>
                   {/* Det viktigste fra reglene, synlig FØR man melder seg på */}
@@ -222,7 +219,7 @@ const Competition = () => {
                 </>
               )}
 
-              {participant && (
+              {!loading && participant && (
                 <>
                   <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-white/65">
                     <span>Porteføljen din</span>
@@ -292,7 +289,9 @@ const Competition = () => {
 
                   <TabsContent value="monthly">
                     <LeaderboardTable 
-                      entries={leaderboard.monthly} 
+                      entries={leaderboard.monthly}
+                      laster={leaderboardLoading}
+                      overgangsmaal
                       currentParticipantId={participant?.id}
                       periodLabel="denne måneden"
                       quotes={quotes}
@@ -301,7 +300,8 @@ const Competition = () => {
 
                   <TabsContent value="yearly">
                     <LeaderboardTable 
-                      entries={leaderboard.yearly} 
+                      entries={leaderboard.yearly}
+                      laster={leaderboardLoading}
                       currentParticipantId={participant?.id}
                       periodLabel="i år"
                       quotes={quotes}
@@ -310,7 +310,8 @@ const Competition = () => {
 
                   <TabsContent value="all_time">
                     <LeaderboardTable 
-                      entries={leaderboard.all_time} 
+                      entries={leaderboard.all_time}
+                      laster={leaderboardLoading}
                       currentParticipantId={participant?.id}
                       periodLabel="totalt"
                       quotes={quotes}

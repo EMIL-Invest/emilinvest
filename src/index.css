@@ -248,3 +248,174 @@
     transition: filter 180ms ease-out;
   }
 }
+
+/* ------------------------------------------------------------------
+   Sideoverganger (se src/lib/sideovergang.ts)
+
+   «konkurranse», fra forsiden til /konkurranse («Lista vokser»): lista
+   vokser ut til hele ledertavla mens siden zoomer litt inn. Radene i
+   topplista glir over i de samme plassene på tavla, plass 4-10 dukker
+   opp under dem, tittelen glir på plass og det grønne feltet krymper til
+   toppen av konkurransesiden. Menyen står stille.
+
+   Navnene settes bare mens overgangen pågår (data-overgang på <html>).
+   ------------------------------------------------------------------ */
+.vt-toppmeny {
+  view-transition-name: toppmeny;
+}
+html[data-overgang="konkurranse"] .vt-tavle {
+  view-transition-name: tavle;
+}
+html[data-overgang="konkurranse"] .vt-rad-1 {
+  view-transition-name: rad-1;
+}
+html[data-overgang="konkurranse"] .vt-rad-2 {
+  view-transition-name: rad-2;
+}
+html[data-overgang="konkurranse"] .vt-rad-3 {
+  view-transition-name: rad-3;
+}
+html[data-overgang="konkurranse"] .vt-rad-4 {
+  view-transition-name: rad-4;
+}
+html[data-overgang="konkurranse"] .vt-rad-5 {
+  view-transition-name: rad-5;
+}
+html[data-overgang="konkurranse"] .vt-rad-6 {
+  view-transition-name: rad-6;
+}
+html[data-overgang="konkurranse"] .vt-rad-7 {
+  view-transition-name: rad-7;
+}
+html[data-overgang="konkurranse"] .vt-rad-8 {
+  view-transition-name: rad-8;
+}
+html[data-overgang="konkurranse"] .vt-rad-9 {
+  view-transition-name: rad-9;
+}
+html[data-overgang="konkurranse"] .vt-rad-10 {
+  view-transition-name: rad-10;
+}
+html[data-overgang="konkurranse"] .vt-felt {
+  view-transition-name: felt;
+}
+html[data-overgang="konkurranse"] .vt-tittel {
+  view-transition-name: tittel;
+}
+html[data-overgang="konkurranse"] .vt-tekst {
+  view-transition-name: tekst;
+}
+
+/* Felles */
+html[data-overgang="konkurranse"]::view-transition {
+  background: hsl(var(--band));
+}
+html[data-overgang="konkurranse"]::view-transition-group(*) {
+  animation-duration: 750ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+/* Det grønne feltet: klipp innholdet til feltet mens det endrer høyde */
+html[data-overgang="konkurranse"]::view-transition-group(felt) {
+  overflow: clip;
+  background: hsl(var(--band));
+}
+html[data-overgang="konkurranse"]::view-transition-old(felt),
+html[data-overgang="konkurranse"]::view-transition-new(felt) {
+  height: 100%;
+  object-fit: none;
+  object-position: top center;
+}
+/* Tittelen er samme ord på begge sider: bare flytt den, ingen kryssfade */
+html[data-overgang="konkurranse"]::view-transition-old(tittel) {
+  animation: none;
+  opacity: 0;
+}
+html[data-overgang="konkurranse"]::view-transition-new(tittel) {
+  animation: none;
+}
+/* Tavla: den mørke lista toner ut tidlig, det hvite kortet inn bak radene */
+html[data-overgang="konkurranse"]::view-transition-old(tavle) {
+  animation: 250ms ease-out both overgang-ut;
+}
+html[data-overgang="konkurranse"]::view-transition-new(tavle) {
+  animation: 300ms ease-out 420ms both overgang-inn;
+}
+/* Feltets innhold (porteføljetallet, knappen) toner raskt ut, det nye inn */
+html[data-overgang="konkurranse"]::view-transition-old(felt),
+html[data-overgang="konkurranse"]::view-transition-old(tekst) {
+  animation: 220ms ease-out both overgang-ut;
+}
+html[data-overgang="konkurranse"]::view-transition-new(felt),
+html[data-overgang="konkurranse"]::view-transition-new(tekst) {
+  animation: 300ms ease-out 330ms both overgang-inn;
+}
+/* Plass 4-10 finnes bare på konkurransesiden: de dukker opp én og én */
+html[data-overgang="konkurranse"]::view-transition-new(rad-4) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 380ms both overgang-rad-inn;
+}
+html[data-overgang="konkurranse"]::view-transition-new(rad-5) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 425ms both overgang-rad-inn;
+}
+html[data-overgang="konkurranse"]::view-transition-new(rad-6) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 470ms both overgang-rad-inn;
+}
+html[data-overgang="konkurranse"]::view-transition-new(rad-7) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 515ms both overgang-rad-inn;
+}
+html[data-overgang="konkurranse"]::view-transition-new(rad-8) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 560ms both overgang-rad-inn;
+}
+html[data-overgang="konkurranse"]::view-transition-new(rad-9) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 605ms both overgang-rad-inn;
+}
+html[data-overgang="konkurranse"]::view-transition-new(rad-10) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 650ms both overgang-rad-inn;
+}
+
+/* Resten av forsiden zoomer litt inn og toner ut, konkurransesiden inn */
+html[data-overgang="konkurranse"]::view-transition-old(root) {
+  transform-origin: var(--zoom-x, 50%) var(--zoom-y, 50%);
+  animation: 700ms cubic-bezier(0.4, 0, 0.6, 1) both overgang-zoom-litt;
+}
+html[data-overgang="konkurranse"]::view-transition-new(root) {
+  animation: 350ms cubic-bezier(0.2, 0.7, 0.3, 1) 250ms both overgang-inn-nedenfra;
+}
+
+@keyframes overgang-ut {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes overgang-inn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes overgang-rad-inn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes overgang-zoom-litt {
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+@keyframes overgang-inn-nedenfra {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
