@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { useRef } from "react";
+import OvergangsLenke from "@/components/overgang/OvergangsLenke";
 import { useToppliste } from "@/hooks/useToppliste";
 import { useMinDeltaker } from "@/hooks/useMinDeltaker";
 import { KRAV_ANTALL_AKSJER } from "@/hooks/useCompetition";
@@ -20,6 +21,8 @@ const KonkurranseKolonne = () => {
   const { topp, laster, finnPlass } = useToppliste(3);
   const { deltakerId, innlogget } = useMinDeltaker();
   const min = finnPlass(deltakerId);
+  // Lista det zoomes inn mot når man går videre til konkurransen
+  const tavle = useRef<HTMLDivElement>(null);
   const erPaaToppen = !!deltakerId && topp.some((t) => t.id === deltakerId);
 
   let minRad: { tekst: string; avkastning?: number; lenke: string } | null = null;
@@ -40,6 +43,7 @@ const KonkurranseKolonne = () => {
         avkastning hver måned vinner premie.
       </p>
 
+      <div ref={tavle}>
       <div className="flex justify-between text-sm text-white/55 mb-1">
         <span>Ledere i {maaned}</span>
         <span>avkastning</span>
@@ -77,6 +81,7 @@ const KonkurranseKolonne = () => {
           ))}
         </ol>
       )}
+      </div>
       {minRad && (
         <p className="flex items-center justify-between gap-4 border-t border-dashed border-white/25 pt-3 text-sm text-white">
           <span>
@@ -85,19 +90,21 @@ const KonkurranseKolonne = () => {
               <span className={`tabular-nums ${farge(minRad.avkastning)}`}>{prosent(minRad.avkastning)}</span>
             )}
           </span>
-          <Link to="/konkurranse" className="font-semibold whitespace-nowrap hover:underline underline-offset-4" style={{ color: "hsl(var(--competition))" }}>
+          <OvergangsLenke to="/konkurranse" overgang="konkurranse" zoomMot={tavle} className="font-semibold whitespace-nowrap hover:underline underline-offset-4" style={{ color: "hsl(var(--competition))" }}>
             {minRad.lenke}
-          </Link>
+          </OvergangsLenke>
         </p>
       )}
 
-      <Link
+      <OvergangsLenke
         to="/konkurranse"
+        overgang="konkurranse"
+        zoomMot={tavle}
         className="knapp-skraa inline-block mt-6 px-8 py-3.5 font-semibold text-[15px] focus-visible:underline underline-offset-4"
         style={{ background: "hsl(var(--competition))", color: "hsl(var(--competition-foreground))" }}
       >
         {deltakerId ? "Gå til konkurransen" : "Bli med i konkurransen"}
-      </Link>
+      </OvergangsLenke>
     </div>
   );
 };

@@ -31,6 +31,7 @@ const Competition = () => {
     quotes,
     leaderboard,
     loading,
+    leaderboardLoading,
     quotesLoading,
     joinCompetition,
     buyStock,
@@ -132,20 +133,6 @@ const Competition = () => {
     ? ((portfolioValue - startValue) / startValue) * 100
     : 0;
 
-  if (loading) {
-    return (
-      <div className="min-h-screen">
-        <Navbar />
-        <main className="py-24">
-          <div className="section-container text-center">
-            <p className="text-muted-foreground">Laster konkurranse...</p>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen">
       <Navbar />
@@ -172,7 +159,17 @@ const Competition = () => {
             </div>
 
             <div className="border-t-2 pt-6 self-end" style={{ borderColor: "hsl(var(--competition))" }}>
-              {!user && (
+              {/* Mens vi finner ut om du er med: plassholdere i samme form,
+                  så siden står stille i stedet for å hoppe når tallene kommer */}
+              {loading && (
+                <div aria-hidden="true" className="animate-pulse">
+                  <div className="h-4 w-40 rounded bg-white/10" />
+                  <div className="h-[52px] md:h-[62px] w-64 rounded bg-white/10 mt-4 mb-4" />
+                  <div className="h-4 w-56 rounded bg-white/10" />
+                </div>
+              )}
+
+              {!loading && !user && (
                 <>
                   <p className="font-serif text-2xl md:text-3xl leading-tight">Logg inn for å være med</p>
                   <p className="text-white/70 mt-2 mb-6">Det er gratis og åpent for alle studenter.</p>
@@ -187,7 +184,7 @@ const Competition = () => {
                 </>
               )}
 
-              {user && !participant && (
+              {!loading && user && !participant && (
                 <>
                   <p className="font-serif text-2xl md:text-3xl leading-tight">Meld deg på</p>
                   {/* Det viktigste fra reglene, synlig FØR man melder seg på */}
@@ -222,7 +219,7 @@ const Competition = () => {
                 </>
               )}
 
-              {participant && (
+              {!loading && participant && (
                 <>
                   <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-white/65">
                     <span>Porteføljen din</span>
@@ -292,7 +289,8 @@ const Competition = () => {
 
                   <TabsContent value="monthly">
                     <LeaderboardTable 
-                      entries={leaderboard.monthly} 
+                      entries={leaderboard.monthly}
+                      laster={leaderboardLoading}
                       currentParticipantId={participant?.id}
                       periodLabel="denne måneden"
                       quotes={quotes}
@@ -301,7 +299,8 @@ const Competition = () => {
 
                   <TabsContent value="yearly">
                     <LeaderboardTable 
-                      entries={leaderboard.yearly} 
+                      entries={leaderboard.yearly}
+                      laster={leaderboardLoading}
                       currentParticipantId={participant?.id}
                       periodLabel="i år"
                       quotes={quotes}
@@ -310,7 +309,8 @@ const Competition = () => {
 
                   <TabsContent value="all_time">
                     <LeaderboardTable 
-                      entries={leaderboard.all_time} 
+                      entries={leaderboard.all_time}
+                      laster={leaderboardLoading}
                       currentParticipantId={participant?.id}
                       periodLabel="totalt"
                       quotes={quotes}

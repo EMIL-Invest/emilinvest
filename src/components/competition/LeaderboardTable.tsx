@@ -11,9 +11,11 @@ interface LeaderboardTableProps {
   currentParticipantId?: string;
   periodLabel: string;
   quotes: Record<string, StockQuote>;
+  /** Tallene er ikke hentet ennå: vis plassholdere, ikke «ingen deltakere». */
+  laster?: boolean;
 }
 
-const LeaderboardTable = ({ entries, currentParticipantId, periodLabel, quotes }: LeaderboardTableProps) => {
+const LeaderboardTable = ({ entries, currentParticipantId, periodLabel, quotes, laster }: LeaderboardTableProps) => {
   const [selectedParticipant, setSelectedParticipant] = useState<{ id: string; name: string } | null>(null);
 
   // Bare de som oppfyller diversifiseringskravet rangeres.
@@ -36,6 +38,30 @@ const LeaderboardTable = ({ entries, currentParticipantId, periodLabel, quotes }
         return <span className="text-muted-foreground font-medium">{rank}</span>;
     }
   };
+
+  if (laster && entries.length === 0) {
+    return (
+      <Card aria-busy="true">
+        <CardHeader>
+          <CardTitle className="font-serif font-normal flex items-center gap-2">
+            <Trophy className="w-5 h-5" />
+            Top 10 {periodLabel}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y divide-border animate-pulse" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <li key={i} className="flex items-center gap-4 py-4">
+                <span className="h-4 w-6 rounded bg-muted" />
+                <span className="h-4 flex-1 max-w-[220px] rounded bg-muted" />
+                <span className="h-4 w-16 rounded bg-muted ml-auto" />
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (entries.length === 0) {
     return (
